@@ -1,0 +1,110 @@
+body {
+    font-family: Arial;
+    margin: 0;
+    background: linear-gradient(120deg,#ff4d4d,#ffcc00,#33cc33,#3399ff,#cc66ff);
+    background-size: 400% 400%;
+    animation: rainbow 12s ease infinite;
+}
+
+@keyframes rainbow {
+    0% {background-position:0% 50%;}
+    50% {background-position:100% 50%;}
+    100% {background-position:0% 50%;}
+}
+
+h1 {
+    text-align: center;
+    color: white;
+}
+
+.center-btn {
+    display: flex;
+    justify-content: center;
+    margin: 10px;
+}
+
+.filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    padding: 10px;
+    background: rgba(255,255,255,0.2);
+}
+
+.filter-group {
+    display: flex;
+    flex-direction: column;
+    color: white;
+}
+
+/* TABLE */
+table {
+    width: 90%;
+    margin: 20px auto;
+    background: white;
+    border-collapse: collapse;
+}
+
+th {
+    background: black;
+    color: white;
+}
+
+td {
+    text-align: center;
+    padding: 6px;
+    border-bottom: 1px solid #ddd;
+}
+
+/* BUTTONS */
+button {
+    background: #ff66cc;
+    border: none;
+    padding: 8px 12px;
+    color: white;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+/* MODAL */
+.modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+}
+
+.modal-content {
+    width: 520px;
+    margin: 5% auto;
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+.field.full {
+    grid-column: span 2;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 20px;
+}
+
+.hint {
+    font-size: 12px;
+    color: gray;
+}
