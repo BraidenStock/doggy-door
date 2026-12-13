@@ -1,141 +1,120 @@
-const express = require('express');
-const mysql = require('mysql2');
-const path = require('path');
+import 'dotenv/config';
+import express from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { insertReading, getReadings, getAverages, getScenarioCounts } from './model.js';
+import { sendSMS } from './twilio.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const publicFolder = path.join(__dirname, '..', 'public');
 
 const app = express();
 const port = process.env.PORT || 3000;
 
-app.use(express.urlencoded({ extended: true }));
+const DISTANCE_ALERT_CM = 15;           // alert when something is closer than this
+const ALERT_COOLDOWN = 5 * 60 * 1000;   // 5 minutes between texts
+let lastAlertTime = 0;
+let alertInProgress = false;
+const ALLOWED_LIMITS = [10, 25, 100];
+
 app.use(express.json());
 
-// Stylesheet / static files (only the public folder is exposed)
-app.use(express.static(path.join(__dirname, '..', 'public')));
-
-// Credentials come from environment variables (set these in Render > Environment)
-const connection = mysql.createPool({
-    host: "student-databases.cvode4s4cwrc.us-west-2.rds.amazonaws.com",
-    user: "BRAIDENSTOCK",
-    password: "ocxtnMiNdpmigzx5if2GipGJrXT8EGqgOri",
-    database: "BRAIDENSTOCK"
-});
-
-// ---------------- HOME ----------------
+// Dashboard page
 app.get('/', (req, res) => {
-    res.sendFile(path.join(__dirname, '..', 'public', 'index.html'));
+    res.sendFile(path.join(publicFolder, 'index.html'));
+});
+app.use(express.static(publicFolder));
+
+// Save a sensor reading, then run the automation
+app.post('/api/sensor', async (req, res) => {
+    const { scenario_id, light_level, distance_cm } = req.body;
+
+    if (!Number.isInteger(scenario_id) ||
+        !Number.isFinite(light_level) ||
+        !Number.isFinite(distance_cm)) {
+        return res.status(400).json({ message: 'Invalid sensor data' });
+    }
+
+    try {
+        await insertReading(scenario_id, light_level, distance_cm);
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ message: 'Database error' });
+    }
+
+    const now = Date.now();
+    if (distance_cm < DISTANCE_ALERT_CM &&
+        !alertInProgress &&
+        now - lastAlertTime >= ALERT_COOLDOWN) {
+        alertInProgress = true;
+        try {
+            await sendSMS();
+            lastAlertTime = Date.now();
+        } catch (error) {
+            console.error('SMS error:', error.message);
+        } finally {
+            alertInProgress = false;
+        }
+    }
+
+    res.json({ message: 'Sensor data received' });
 });
 
-// ---------------- INSERT ----------------
-app.post('/insert', (req, res) => {
+// Interactive chart data: scenario and number of readings chosen by the user
+app.get('/api/readings', async (req, res) => {
+    const limit = Number(req.query.limit ?? 25);
+    if (!ALLOWED_LIMITS.includes(limit)) {
+        return res.status(400).json({ error: 'Invalid limit' });
+    }
 
-    const { memeName, memeUrl, rating, genreId, dateAdded, isFavorite } = req.body;
-
-    const errors = [];
-
-    if (!memeName || memeName.trim().length < 1)
-        errors.push("Meme name required");
-
-    try { new URL(memeUrl); }
-    catch { errors.push("Valid URL required"); }
-
-    const ratingNum = parseInt(rating);
-    if (isNaN(ratingNum) || ratingNum < 1 || ratingNum > 10)
-        errors.push("Rating must be 1-10");
-
-    const genreNum = parseInt(genreId);
-    if (isNaN(genreNum))
-        errors.push("Genre required");
-
-    if (!dateAdded)
-        errors.push("Date required");
-
-    if (errors.length > 0)
-        return res.status(400).json({ errors });
-
-    const sql = `
-        INSERT INTO memes_table
-        (meme_name, url, rating, genre_id, date_added, is_favorite)
-        VALUES (?, ?, ?, ?, ?, ?)
-    `;
-
-    const values = [
-        memeName,
-        memeUrl,
-        ratingNum,
-        genreNum,
-        dateAdded,
-        isFavorite === "true" ? 1 : 0
-    ];
-
-    connection.query(sql, values, (err) => {
-        if (err) {
-            console.log(err);
-            return res.status(500).json({ message: "Database error" });
+    let scenarioId;
+    if (req.query.scenario_id) {
+        scenarioId = Number(req.query.scenario_id);
+        if (!Number.isInteger(scenarioId)) {
+            return res.status(400).json({ error: 'Invalid scenario' });
         }
-        res.json({ message: "Insert successful" });
-    });
+    }
+
+    try {
+        res.json(await getReadings({ scenarioId, limit }));
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Unable to retrieve readings' });
+    }
 });
 
-// ---------------- GET + FILTER ----------------
-app.get('/memes', (req, res) => {
-
-    let sql = `
-        SELECT memes_table.*, genres.genre_name
-        FROM memes_table
-        LEFT JOIN genres
-        ON memes_table.genre_id = genres.genre_id
-        WHERE 1=1
-    `;
-
-    let params = [];
-
-    if (req.query.memeName) {
-        sql += " AND meme_name LIKE ?";
-        params.push(`%${req.query.memeName}%`);
+// Static chart data
+app.get('/api/averages', async (req, res) => {
+    try {
+        res.json(await getAverages());
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Unable to retrieve averages' });
     }
+});
 
-    if (req.query.genre) {
-        sql += " AND memes_table.genre_id = ?";
-        params.push(req.query.genre);
+app.get('/api/scenario-counts', async (req, res) => {
+    try {
+        res.json(await getScenarioCounts());
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Unable to retrieve counts' });
     }
+});
 
-    if (req.query.rating) {
-        sql += " AND rating = ?";
-        params.push(req.query.rating);
+// PA 5 endpoint: send a text on request
+app.post('/api/sms', async (req, res) => {
+    const { message } = req.body;
+    if (typeof message !== 'string' || message.trim() === '') {
+        return res.status(400).json({ success: false, message: 'Missing "message"' });
     }
-
-    if (req.query.isFavorite) {
-        sql += " AND is_favorite = 1";
+    try {
+        const sid = await sendSMS(message);
+        res.json({ success: true, sid });
+    } catch (error) {
+        console.error('SMS error:', error.message);
+        res.status(500).json({ success: false, message: 'SMS submission failed.' });
     }
-
-    // ---------------- SAFE ORDER BY ----------------
-    const sortMap = {
-        meme_name: "meme_name",
-        rating: "rating",
-        date_added: "date_added"
-    };
-
-    const sortBy = sortMap[req.query.sortBy];
-    const sortDir = req.query.sortDir === "DESC" ? "DESC" : "ASC";
-
-    if (sortBy) {
-        sql += ` ORDER BY ${sortBy} ${sortDir}`;
-    }
-
-    // ---------------- SAFE LIMIT ----------------
-    const limit = parseInt(req.query.limit);
-    if (!isNaN(limit) && limit > 0 && limit <= 100) {
-        sql += " LIMIT ?";
-        params.push(limit);
-    }
-
-    connection.query(sql, params, (err, results) => {
-        if (err) {
-            console.log(err);
-            return res.status(500).json({ message: "Database error" });
-        }
-
-        res.json({ data: results });
-    });
 });
 
 app.listen(port, () => {

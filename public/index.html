@@ -1,235 +1,54 @@
-<!doctype html>
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
-    <title>Meme Database</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Doggy Door</title>
     <link rel="stylesheet" href="style.css">
-    <link rel="icon" href="data:,">
 </head>
-
 <body>
+    <header>
+        <h1>Smart Doggy Door</h1>
+        <p>Light and distance readings from the door, grouped by collection scenario.</p>
+        <p id="status" role="status"></p>
+    </header>
 
-<h1>🌈 Meme Database 🌈</h1>
-
-<!-- CENTER BUTTON -->
-<div class="center-btn">
-    <button onclick="openModal()">+ Add Meme</button>
-</div>
-
-<!-- FILTER BAR -->
-<div class="filter-bar">
-
-    <div class="filter-group">
-        <label>Name</label>
-        <input id="filterName">
-    </div>
-
-    <div class="filter-group">
-        <label>Genre</label>
-        <select id="filterGenre">
-            <option value="">Any</option>
-            <option value="1">Reaction</option>
-            <option value="2">Classic</option>
-            <option value="3">Brainrot</option>
-            <option value="4">How it feels</option>
-            <option value="5">TikTok</option>
-            <option value="6">Wholesome</option>
-            <option value="7">Dark Humor</option>
-            <option value="8">Trend</option>
-            <option value="9">Nostalgia</option>
-        </select>
-    </div>
-
-    <div class="filter-group">
-        <label>Rating</label>
-        <select id="filterRating">
-            <option value="">Any</option>
-            <option value="1">1</option><option value="2">2</option>
-            <option value="3">3</option><option value="4">4</option>
-            <option value="5">5</option><option value="6">6</option>
-            <option value="7">7</option><option value="8">8</option>
-            <option value="9">9</option><option value="10">10</option>
-        </select>
-    </div>
-
-    <div class="filter-group">
-        <label>Sort</label>
-        <select id="sortBy">
-            <option value="">Default</option>
-            <option value="meme_name">Name</option>
-            <option value="rating">Rating</option>
-            <option value="date_added">Date</option>
-        </select>
-    </div>
-
-    <div class="filter-group">
-        <label>Direction</label>
-        <select id="sortDir">
-            <option value="ASC">ASC</option>
-            <option value="DESC">DESC</option>
-        </select>
-    </div>
-
-    <div class="filter-group">
-        <label>Limit</label>
-        <input id="limit" type="number">
-    </div>
-
-    <button onclick="loadMemes()">Apply</button>
-    <button onclick="resetFilters()">Reset</button>
-</div>
-
-<!-- TABLE -->
-<table>
-    <thead>
-        <tr>
-            <th>Name</th>
-            <th>URL</th>
-            <th>Rating</th>
-            <th>Genre</th>
-            <th>Date</th>
-            <th>Favorite</th>
-        </tr>
-    </thead>
-    <tbody id="results"></tbody>
-</table>
-
-<!-- MODAL -->
-<div id="modal" class="modal">
-    <div class="modal-content">
-
-        <h2>🌈 Add Meme</h2>
-
-        <div class="form-grid">
-
-            <div class="field">
-                <label>Name</label>
-                <input id="memeName">
-            </div>
-
-            <div class="field">
-                <label>URL</label>
-                <input id="memeUrl">
-            </div>
-
-            <div class="field">
-                <label>Genre ID</label>
-                <input id="genreId" type="number">
-            </div>
-
-            <div class="field">
-                <label>Rating</label>
-                <select id="rating">
-                    <option value="">Select</option>
-                    <script>
-                        for (let i = 1; i <= 10; i++) {
-                            document.write(`<option value="${i}">${i}</option>`);
-                        }
-                    </script>
+    <main class="dashboard">
+        <section class="chart-container wide">
+            <h2>Readings over time</h2>
+            <div class="controls">
+                <label for="sensorType">Sensor</label>
+                <select id="sensorType">
+                    <option value="light_level">Light level</option>
+                    <option value="distance_cm">Distance (cm)</option>
                 </select>
+                <label for="scenarioFilter">Scenario</label>
+                <select id="scenarioFilter">
+                    <option value="">All scenarios</option>
+                    <option value="1">Day, no activity</option>
+                    <option value="2">Day, dog traffic</option>
+                    <option value="3">Night, no activity</option>
+                    <option value="4">Night, dog traffic</option>
+                </select>
+                <button id="last10">Last 10</button>
+                <button id="last25">Last 25</button>
+                <button id="last100">Last 100</button>
             </div>
+            <div class="chart-wrapper"><canvas id="readingsChart"></canvas></div>
+        </section>
 
-            <div class="field full">
-                <label>Date Added</label>
-                <p class="hint">Select when this meme was created or added</p>
-                <input id="dateAdded" type="date">
-            </div>
+        <section class="chart-container">
+            <h2>Average readings by scenario</h2>
+            <div class="chart-wrapper"><canvas id="averagesChart"></canvas></div>
+        </section>
 
-            <div class="field full">
-                <label>
-                    <input type="checkbox" id="isFavorite">
-                    Favorite
-                </label>
-            </div>
+        <section class="chart-container">
+            <h2>Readings collected per scenario</h2>
+            <div class="chart-wrapper"><canvas id="countsChart"></canvas></div>
+        </section>
+    </main>
 
-        </div>
-
-        <div class="modal-actions">
-            <button onclick="submitMeme()">Submit</button>
-            <button onclick="closeModal()">Close</button>
-        </div>
-
-    </div>
-</div>
-
-<script>
-
-function openModal() {
-    modal.style.display = "block";
-}
-
-function closeModal() {
-    modal.style.display = "none";
-}
-
-// RESET FILTERS
-function resetFilters() {
-    filterName.value = "";
-    filterGenre.value = "";
-    filterRating.value = "";
-    limit.value = "";
-    sortBy.value = "";
-    sortDir.value = "ASC";
-    loadMemes();
-}
-
-// LOAD DATA
-function loadMemes() {
-
-    const params = new URLSearchParams();
-
-    if (filterName.value) params.append("memeName", filterName.value);
-    if (filterGenre.value) params.append("genre", filterGenre.value);
-    if (filterRating.value) params.append("rating", filterRating.value);
-    if (limit.value) params.append("limit", limit.value);
-    if (sortBy.value) params.append("sortBy", sortBy.value);
-    if (sortDir.value) params.append("sortDir", sortDir.value);
-
-    fetch(`/memes?${params}`)
-        .then(r => r.json())
-        .then(data => render(data.data));
-}
-
-// RENDER TABLE
-function render(data) {
-    results.innerHTML = "";
-    data.forEach(m => {
-        results.innerHTML += `
-        <tr>
-            <td>${m.meme_name}</td>
-            <td>${m.url}</td>
-            <td>${m.rating}</td>
-            <td>${m.genre_name}</td>
-            <td>${m.date_added}</td>
-            <td>${m.is_favorite ? "Yes" : "No"}</td>
-        </tr>`;
-    });
-}
-
-// INSERT
-function submitMeme() {
-
-    const params = new URLSearchParams();
-
-    params.append("memeName", memeName.value);
-    params.append("memeUrl", memeUrl.value);
-    params.append("rating", rating.value);
-    params.append("genreId", genreId.value);
-    params.append("dateAdded", dateAdded.value);
-    params.append("isFavorite", isFavorite.checked);
-
-    fetch("/insert", {
-        method: "POST",
-        headers: {"Content-Type":"application/x-www-form-urlencoded"},
-        body: params
-    }).then(() => {
-        closeModal();
-        loadMemes();
-    });
-}
-
-loadMemes();
-
-</script>
-
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="script.js"></script>
 </body>
 </html>
