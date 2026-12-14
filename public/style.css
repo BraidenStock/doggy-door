@@ -65,6 +65,24 @@ button:hover { background: #17604f; }
 
 button:focus-visible, select:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 
+.hidden { display: none !important; }
+
+.control-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.checkbox-label { display: inline-flex; align-items: center; gap: 6px; }
+
+input[type="date"] { padding: 7px 10px; font: inherit; }
+
+.chart-wrapper.tall { height: 380px; }
+
+.walk-summary { margin-top: 12px; color: var(--muted); }
+.walk-summary strong { color: var(--ink); }
+.walk-summary ul { margin: 6px 0 0; padding-left: 20px; }
 @media (max-width: 768px) {
     body { padding: 16px; }
     .dashboard { grid-template-columns: 1fr; }

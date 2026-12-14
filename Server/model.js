@@ -8,25 +8,26 @@ export async function insertReading(scenarioId, lightLevel, distanceCm) {
     );
 }
 
-// Newest readings, optionally for one scenario (limit is validated in index.js before it gets here)
-export async function getReadings({ scenarioId, limit = 25 } = {}) {
-    const params = [];
-    let sql = `
-        SELECT door_readings.id, scenarios.name AS scenario_name,
-               door_readings.light_level, door_readings.distance_cm,
-               door_readings.recorded_at
+// Newest readings (limit is validated in index.js before it gets here)
+export async function getReadings({ limit = 25 } = {}) {
+    const rows = await query(`
+        SELECT id, light_level, distance_cm,
+               UNIX_TIMESTAMP(recorded_at) AS recorded_epoch
         FROM door_readings
-        INNER JOIN scenarios ON door_readings.scenario_id = scenarios.id`;
+        ORDER BY recorded_at DESC, id DESC
+        LIMIT ${Number(limit)}`);
+    return rows.reverse(); // oldest first
+}
 
-    if (scenarioId) {
-        sql += ' WHERE door_readings.scenario_id = ?';
-        params.push(scenarioId);
-    }
-
-    sql += ` ORDER BY door_readings.recorded_at DESC, door_readings.id DESC LIMIT ${Number(limit)}`;
-
-    const rows = await query(sql, params);
-    return rows.reverse(); // oldest first, so the chart reads left to right
+// Every reading between two moments (seconds since 1970), oldest first
+export async function getReadingsBetween(fromEpoch, toEpoch) {
+    return query(`
+        SELECT id, light_level, distance_cm,
+               UNIX_TIMESTAMP(recorded_at) AS recorded_epoch
+        FROM door_readings
+        WHERE recorded_at >= FROM_UNIXTIME(?) AND recorded_at < FROM_UNIXTIME(?)
+        ORDER BY recorded_at ASC, id ASC
+        LIMIT 20000`, [fromEpoch, toEpoch]);
 }
 
 // Average light and distance for each scenario
@@ -34,7 +35,7 @@ export async function getAverages() {
     return query(`
         SELECT scenarios.name AS scenario_name,
                AVG(door_readings.light_level) AS avg_light_level,
-               AVG(door_readings.distance_cm) AS avg_distance_cm
+               AVG(CASE WHEN door_readings.distance_cm <= 100 THEN door_readings.distance_cm END) AS avg_distance_cm
         FROM door_readings
         INNER JOIN scenarios ON door_readings.scenario_id = scenarios.id
         GROUP BY scenarios.id, scenarios.name

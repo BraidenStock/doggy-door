@@ -15,27 +15,40 @@
 
     <main class="dashboard">
         <section class="chart-container wide">
-            <h2>Readings over time</h2>
-            <div class="controls">
-                <label for="sensorType">Sensor</label>
-                <select id="sensorType">
-                    <option value="light_level">Light level</option>
-                    <option value="distance_cm">Distance (cm)</option>
-                </select>
-                <label for="scenarioFilter">Scenario</label>
-                <select id="scenarioFilter">
-                    <option value="">All scenarios</option>
-                    <option value="1">Day, no activity</option>
-                    <option value="2">Day, dog traffic</option>
-                    <option value="3">Night, no activity</option>
-                    <option value="4">Night, dog traffic</option>
-                </select>
-                <button id="last10">Last 10</button>
-                <button id="last25">Last 25</button>
-                <button id="last100">Last 100</button>
-            </div>
-            <div class="chart-wrapper"><canvas id="readingsChart"></canvas></div>
-        </section>
+    <h2>Readings</h2>
+    <div class="controls">
+        <label for="viewMode">View</label>
+        <select id="viewMode">
+            <option value="latest">Latest readings</option>
+            <option value="day">Whole day</option>
+        </select>
+
+        <span id="latestControls" class="control-group">
+            <button id="last10">Last 10</button>
+            <button id="last25">Last 25</button>
+            <button id="last100">Last 100</button>
+        </span>
+
+        <span id="dayControls" class="control-group hidden">
+            <label for="dayPicker">Day</label>
+            <input type="date" id="dayPicker">
+        </span>
+
+        <label for="sensorType">Show</label>
+        <select id="sensorType">
+            <option value="both">Light and distance</option>
+            <option value="light_level">Light only</option>
+            <option value="distance_cm">Distance only</option>
+        </select>
+
+        <label class="checkbox-label">
+            <input type="checkbox" id="showFar">
+            Show distance readings over 100 cm
+        </label>
+    </div>
+    <div class="chart-wrapper tall"><canvas id="readingsChart"></canvas></div>
+    <div id="walkSummary" class="walk-summary" role="status"></div>
+</section>
 
         <section class="chart-container">
             <h2>Average readings by scenario</h2>
